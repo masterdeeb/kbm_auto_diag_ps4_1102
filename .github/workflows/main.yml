@@ -1,0 +1,40 @@
+name: Build PS4 11.02 kbm_auto_diag.bin Payload
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-bin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Build Tools & PS4 Payload SDK
+        run: |
+          set -euo pipefail
+          sudo apt-get update && sudo apt-get install -y gcc binutils make curl unzip
+          mkdir -p /tmp/ps4sdk
+          curl -fSL --retry 3 "https://github.com/Scene-Collective/ps4-payload-sdk/releases/download/v1.0.0/ps4-payload-sdk.zip" -o /tmp/ps4-payload-sdk.zip
+          unzip -q /tmp/ps4-payload-sdk.zip -d /tmp/ps4sdk
+          make -C /tmp/ps4sdk/libPS4
+          echo "PS4SDK=/tmp/ps4sdk" >> $GITHUB_ENV
+
+      - name: Compile kbm_auto_diag.bin (FW 11.02)
+        run: |
+          make
+          ls -lh kbm_auto_diag.bin
+
+      - name: Upload Compiled kbm_auto_diag.bin Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kbm_auto_diag_ps4_1102
+          if-no-files-found: error
+          path: |
+            kbm_auto_diag.bin
+            config/diag_config.ini
+            config/sample_diag_report.ini
+            scripts/send_payload_ps4.ps1
+            scripts/send_payload_ps4.sh
+            README_PS4_1102.txt
